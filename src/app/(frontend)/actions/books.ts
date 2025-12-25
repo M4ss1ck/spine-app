@@ -4,11 +4,10 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { cookies } from 'next/headers'
 import {
-  searchGoogleBooks,
-  fetchBookDetails,
   downloadCoverImage,
   generateCoverFilename,
   type BookSearchResult,
+  searchGoogleBooks,
 } from '@/lib/google-books'
 
 /**
@@ -32,6 +31,14 @@ export interface SaveBookOptions {
   seriesId?: number
   seriesName?: string
   volumeNumber?: number
+  // Editable fields
+  googleBooksId?: string
+  title?: string
+  authors?: string[]
+  description?: string
+  pageCount?: number
+  coverUrl?: string
+  isbn?: string
 }
 
 export interface SaveBookResult {
@@ -42,13 +49,11 @@ export interface SaveBookResult {
 }
 
 /**
- * Save a book from Google Books to the database
- * Downloads the cover image and creates initial reading progress
+ * Save a book to the database
+ * Accepts full book details to allow editing before saving.
+ * Always creates a new book entry (personal copy/fork).
  */
-export async function saveBook(
-  googleBooksId: string,
-  options: SaveBookOptions = {},
-): Promise<SaveBookResult> {
+export async function saveBook(options: SaveBookOptions): Promise<SaveBookResult> {
   const payload = await getPayload({ config })
 
   // Get current user from cookies
@@ -67,107 +72,78 @@ export async function saveBook(
   }
 
   try {
-    // Check if book already exists
-    const existingBooks = await payload.find({
-      collection: 'books',
-      where: { googleBooksId: { equals: googleBooksId } },
-      limit: 1,
-    })
+    let coverId: number | undefined
 
-    let bookId: number
+    // Use provided fields or defaults
+    const bookTitle = options.title || 'Untitled'
+    // Ensure authors is always an array of objects for Payload
+    const authorsList = options.authors?.map((name) => ({ name })) || []
 
-    if (existingBooks.docs.length > 0) {
-      // Book already exists, use existing ID
-      bookId = existingBooks.docs[0].id
-    } else {
-      // Fetch book details from Google Books
-      const bookDetails = await fetchBookDetails(googleBooksId)
+    // Download cover if URL provided
+    if (options.coverUrl) {
+      try {
+        const imageBuffer = await downloadCoverImage(options.coverUrl)
+        const filename = generateCoverFilename(bookTitle, options.googleBooksId || 'manual')
 
-      let coverId: number | undefined
-
-      // Download and upload cover image if available
-      if (bookDetails.highResImageUrl) {
-        try {
-          const imageBuffer = await downloadCoverImage(bookDetails.highResImageUrl)
-          const filename = generateCoverFilename(bookDetails.title, googleBooksId)
-
-          const uploadedMedia = await payload.create({
-            collection: 'media',
-            data: {
-              alt: `Cover of ${bookDetails.title}`,
-            },
-            file: {
-              data: imageBuffer,
-              name: filename,
-              mimetype: 'image/jpeg',
-              size: imageBuffer.length,
-            },
-          })
-
-          coverId = uploadedMedia.id
-        } catch (imageError) {
-          console.error('Error downloading cover image:', imageError)
-          // Continue without cover
-        }
-      }
-
-      // Handle series: use provided seriesId or create/find by name
-      let seriesId: number | undefined = options.seriesId
-      if (!seriesId && options.seriesName) {
-        // Try to find existing series by name
-        const existingSeries = await payload.find({
-          collection: 'series',
-          where: { name: { equals: options.seriesName } },
-          limit: 1,
+        const uploadedMedia = await payload.create({
+          collection: 'media',
+          data: {
+            alt: `Cover of ${bookTitle}`,
+          },
+          file: {
+            data: imageBuffer,
+            name: filename,
+            mimetype: 'image/jpeg',
+            size: imageBuffer.length,
+          },
         })
 
-        if (existingSeries.docs.length > 0) {
-          seriesId = existingSeries.docs[0].id
-        } else {
-          // Create new series
-          const newSeries = await payload.create({
-            collection: 'series',
-            data: { name: options.seriesName },
-          })
-          seriesId = newSeries.id
-        }
+        coverId = uploadedMedia.id
+      } catch (imageError) {
+        console.error('Error downloading cover image:', imageError)
+        // Continue without cover
       }
+    }
 
-      // Create the book
-      const newBook = await payload.create({
-        collection: 'books',
-        data: {
-          title: bookDetails.title,
-          authors: bookDetails.authors.map((name) => ({ name })),
-          description: bookDetails.description,
-          isbn: bookDetails.isbn,
-          cover: coverId,
-          pageCount: bookDetails.pageCount,
-          googleBooksId: bookDetails.googleBooksId,
-          series: seriesId,
-          volumeNumber: options.volumeNumber,
-        },
+    // Handle series: use provided seriesId or create/find by name
+    let seriesId: number | undefined = options.seriesId
+    if (!seriesId && options.seriesName) {
+      // Try to find existing series by name
+      const existingSeries = await payload.find({
+        collection: 'series',
+        where: { name: { equals: options.seriesName } },
+        limit: 1,
       })
 
-      bookId = newBook.id
-    }
-
-    // Check if user already has progress for this book
-    const existingProgress = await payload.find({
-      collection: 'read-progress',
-      where: {
-        and: [{ user: { equals: user.id } }, { book: { equals: bookId } }],
-      },
-      limit: 1,
-    })
-
-    if (existingProgress.docs.length > 0) {
-      return {
-        success: true,
-        bookId,
-        progressId: existingProgress.docs[0].id,
+      if (existingSeries.docs.length > 0) {
+        seriesId = existingSeries.docs[0].id
+      } else {
+        // Create new series
+        const newSeries = await payload.create({
+          collection: 'series',
+          data: { name: options.seriesName },
+        })
+        seriesId = newSeries.id
       }
     }
+
+    // Create the book - ALWAYS create new entry (fork/personal copy)
+    const newBook = await payload.create({
+      collection: 'books',
+      data: {
+        title: bookTitle,
+        authors: authorsList,
+        description: options.description,
+        isbn: options.isbn,
+        cover: coverId,
+        pageCount: options.pageCount,
+        googleBooksId: options.googleBooksId,
+        series: seriesId,
+        volumeNumber: options.volumeNumber,
+      },
+    })
+
+    const bookId = newBook.id
 
     // Create reading progress entry
     const progress = await payload.create({
@@ -287,5 +263,179 @@ export async function getUserReadingProgress() {
   } catch (error) {
     console.error('Error fetching progress:', error)
     return { success: false, error: 'Failed to fetch progress', data: [] }
+  }
+}
+
+export interface UpdateBookData {
+  title?: string
+  authors?: string[]
+  description?: string
+  pageCount?: number
+  seriesName?: string
+  volumeNumber?: number
+  status?: 'tbr' | 'reading' | 'completed' | 'dnf'
+  coverUrl?: string
+}
+
+/**
+ * Update a book entry and its progress
+ */
+export async function updateBook(
+  bookId: number,
+  progressId: number,
+  data: UpdateBookData,
+): Promise<{ success: boolean; error?: string }> {
+  console.log('updateBook called with:', { bookId, progressId, data })
+  const payload = await getPayload({ config })
+  const cookieStore = await cookies()
+  const token = cookieStore.get('payload-token')?.value
+
+  if (!token) return { success: false, error: 'Unauthorized' }
+
+  const { user } = await payload.auth({ headers: new Headers({ Authorization: `JWT ${token}` }) })
+  if (!user) return { success: false, error: 'Unauthorized' }
+
+  try {
+    // 1. Update Progress Status
+    if (data.status) {
+      // Verify ownership of progress
+      const progress = await payload.findByID({
+        collection: 'read-progress',
+        id: progressId,
+      })
+
+      const progressUserId = typeof progress.user === 'object' ? progress.user.id : progress.user
+      if (progressUserId !== user.id) {
+        return { success: false, error: 'Unauthorized' }
+      }
+
+      await payload.update({
+        collection: 'read-progress',
+        id: progressId,
+        data: { status: data.status },
+      })
+    }
+
+    // 2. Update Book Details
+    // Check if user has progress for this book
+    const progress = await payload.findByID({
+      collection: 'read-progress',
+      id: progressId,
+    })
+    const bookIdFromProgress = typeof progress.book === 'object' ? progress.book.id : progress.book
+
+    if (bookIdFromProgress !== bookId) {
+      return { success: false, error: 'Mismatch between progress and book' }
+    }
+
+    // Update Book Fields
+    const bookData: any = {}
+    if (data.title) bookData.title = data.title
+    if (data.authors) bookData.authors = data.authors.map((name) => ({ name }))
+    if (data.description) bookData.description = data.description
+    if (data.pageCount) bookData.pageCount = data.pageCount
+    if (data.volumeNumber !== undefined) bookData.volumeNumber = data.volumeNumber
+
+    // Handle Series Update
+    if (data.seriesName) {
+      const existingSeries = await payload.find({
+        collection: 'series',
+        where: { name: { equals: data.seriesName } },
+        limit: 1,
+      })
+
+      if (existingSeries.docs.length > 0) {
+        bookData.series = existingSeries.docs[0].id
+      } else {
+        const newSeries = await payload.create({
+          collection: 'series',
+          data: { name: data.seriesName },
+        })
+        bookData.series = newSeries.id
+      }
+    }
+
+    // Handle Cover URL
+    if (data.coverUrl) {
+      try {
+        const imageBuffer = await downloadCoverImage(data.coverUrl)
+        const filename = generateCoverFilename(data.title || 'updated', 'manual-update')
+        const uploadedMedia = await payload.create({
+          collection: 'media',
+          data: { alt: `Cover of ${data.title}` },
+          file: {
+            data: imageBuffer,
+            name: filename,
+            mimetype: 'image/jpeg',
+            size: imageBuffer.length,
+          },
+        })
+        bookData.cover = uploadedMedia.id
+      } catch (e) {
+        console.error('Error updating cover:', e)
+      }
+    }
+
+    if (Object.keys(bookData).length > 0) {
+      await payload.update({
+        collection: 'books',
+        id: bookId,
+        data: bookData,
+        overrideAccess: true, // Needed because default access is update: admin only
+      })
+    }
+
+    return { success: true }
+  } catch (error) {
+    console.error('Error updating book:', error)
+    return { success: false, error: 'Failed to update book' }
+  }
+}
+
+/**
+ * Delete a book entry and its progress
+ */
+export async function deleteBook(
+  bookId: number,
+  progressId: number,
+): Promise<{ success: boolean; error?: string }> {
+  const payload = await getPayload({ config })
+  const cookieStore = await cookies()
+  const token = cookieStore.get('payload-token')?.value
+
+  if (!token) return { success: false, error: 'Unauthorized' }
+
+  const { user } = await payload.auth({ headers: new Headers({ Authorization: `JWT ${token}` }) })
+  if (!user) return { success: false, error: 'Unauthorized' }
+
+  try {
+    // Verify ownership of progress
+    const progress = await payload.findByID({
+      collection: 'read-progress',
+      id: progressId,
+    })
+
+    const progressUserId = typeof progress.user === 'object' ? progress.user.id : progress.user
+    if (progressUserId !== user.id) {
+      return { success: false, error: 'Unauthorized' }
+    }
+
+    // Delete Progress
+    await payload.delete({
+      collection: 'read-progress',
+      id: progressId,
+    })
+
+    // Delete Book (Since we assume personal copy/fork per the new logic)
+    await payload.delete({
+      collection: 'books',
+      id: bookId,
+      overrideAccess: true,
+    })
+
+    return { success: true }
+  } catch (error) {
+    console.error('Error deleting book:', error)
+    return { success: false, error: 'Failed to delete book' }
   }
 }
