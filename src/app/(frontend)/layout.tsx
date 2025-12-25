@@ -1,18 +1,21 @@
 import React from 'react'
-import './styles.css'
+import { Inter } from 'next/font/google'
+import './globals.css'
+
+const inter = Inter({ subsets: ['latin'] })
 
 export const metadata = {
-  description: 'A blank template using Payload in a Next.js app.',
-  title: 'Payload Blank Template',
+  title: 'Spine - Book Series Tracker',
+  description: 'Track your reading progress and discover new books',
 }
 
 export default async function RootLayout(props: { children: React.ReactNode }) {
   const { children } = props
 
   return (
-    <html lang="en">
-      <body>
-        <main>{children}</main>
+    <html lang="en" className="dark">
+      <body className={inter.className}>
+        <main className="min-h-screen">{children}</main>
       </body>
     </html>
   )
