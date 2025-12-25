@@ -61,7 +61,7 @@ export function BookCard({ progress, onUpdate }: BookCardProps) {
         className="overflow-hidden group hover:shadow-lg transition-shadow cursor-pointer relative"
         onClick={() => setIsEditing(true)}
       >
-        <div className="relative aspect-[2/3] bg-muted">
+        <div className="relative aspect-2/3 bg-muted">
           {coverUrl ? (
             <Image
               src={coverUrl}

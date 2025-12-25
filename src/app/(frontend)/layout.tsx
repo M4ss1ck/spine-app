@@ -14,7 +14,7 @@ export default async function RootLayout(props: { children: React.ReactNode }) {
   const { children } = props
 
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <body className={inter.className}>
         <AuthProvider>
           <main className="min-h-screen">{children}</main>
