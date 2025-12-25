@@ -70,6 +70,7 @@ export interface Config {
     users: User;
     media: Media;
     books: Book;
+    series: Series;
     'read-progress': ReadProgress;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -81,6 +82,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     books: BooksSelect<false> | BooksSelect<true>;
+    series: SeriesSelect<false> | SeriesSelect<true>;
     'read-progress': ReadProgressSelect<false> | ReadProgressSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -181,10 +183,40 @@ export interface Book {
   description?: string | null;
   isbn?: string | null;
   cover?: (number | null) | Media;
+  /**
+   * The series this book belongs to
+   */
+  series?: (number | null) | Series;
+  /**
+   * Volume/book number within the series
+   */
+  volumeNumber?: number | null;
+  /**
+   * Legacy: Use series relationship instead
+   */
   seriesName?: string | null;
+  /**
+   * Legacy: Use volumeNumber instead
+   */
   seriesIndex?: number | null;
   pageCount?: number | null;
   googleBooksId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series".
+ */
+export interface Series {
+  id: number;
+  name: string;
+  description?: string | null;
+  cover?: (number | null) | Media;
+  /**
+   * Optional parent series for nested series (e.g., "Part 5" under "Ascendance of a Bookworm")
+   */
+  parentSeries?: (number | null) | Series;
   updatedAt: string;
   createdAt: string;
 }
@@ -236,6 +268,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'books';
         value: number | Book;
+      } | null)
+    | ({
+        relationTo: 'series';
+        value: number | Series;
       } | null)
     | ({
         relationTo: 'read-progress';
@@ -340,10 +376,24 @@ export interface BooksSelect<T extends boolean = true> {
   description?: T;
   isbn?: T;
   cover?: T;
+  series?: T;
+  volumeNumber?: T;
   seriesName?: T;
   seriesIndex?: T;
   pageCount?: T;
   googleBooksId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series_select".
+ */
+export interface SeriesSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  cover?: T;
+  parentSeries?: T;
   updatedAt?: T;
   createdAt?: T;
 }

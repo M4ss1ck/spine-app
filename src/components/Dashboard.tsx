@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback } from 'react'
 import { Library } from 'lucide-react'
 import { BookCard } from '@/components/BookCard'
 import { SearchBookDialog } from '@/components/SearchBookDialog'
+import { UserMenu } from '@/components/UserMenu'
+import { useAuth } from '@/components/AuthProvider'
 import { getUserReadingProgress } from '@/app/(frontend)/actions/books'
 import type { ReadProgress, Book, Media } from '@/payload-types'
 
@@ -14,6 +16,7 @@ type ProgressWithBook = ReadProgress & {
 export default function Dashboard() {
   const [progress, setProgress] = useState<ProgressWithBook[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
 
   const loadProgress = useCallback(async () => {
     const result = await getUserReadingProgress()
@@ -24,8 +27,12 @@ export default function Dashboard() {
   }, [])
 
   useEffect(() => {
-    loadProgress()
-  }, [loadProgress])
+    if (isAuthenticated) {
+      loadProgress()
+    } else if (!isAuthLoading) {
+      setIsLoading(false)
+    }
+  }, [loadProgress, isAuthenticated, isAuthLoading])
 
   const readingBooks = progress.filter((p) => p.status === 'reading')
   const tbrBooks = progress.filter((p) => p.status === 'tbr')
@@ -39,12 +46,23 @@ export default function Dashboard() {
           <Library className="w-8 h-8 text-primary" />
           <h1 className="text-2xl font-bold">Spine</h1>
         </div>
-        <SearchBookDialog onBookAdded={loadProgress} />
+        <div className="flex items-center gap-4">
+          {isAuthenticated && <SearchBookDialog onBookAdded={loadProgress} />}
+          <UserMenu />
+        </div>
       </header>
 
-      {isLoading ? (
+      {isLoading || isAuthLoading ? (
         <div className="flex items-center justify-center py-20">
           <div className="animate-pulse text-muted-foreground">Loading your library...</div>
+        </div>
+      ) : !isAuthenticated ? (
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <Library className="w-16 h-16 text-muted-foreground/50 mb-4" />
+          <h2 className="text-xl font-semibold mb-2">Welcome to Spine</h2>
+          <p className="text-muted-foreground mb-6">
+            Login to start tracking your reading progress
+          </p>
         </div>
       ) : progress.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">

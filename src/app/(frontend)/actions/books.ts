@@ -29,8 +29,9 @@ export async function searchBooks(query: string): Promise<BookSearchResult[]> {
 
 export interface SaveBookOptions {
   status?: 'tbr' | 'reading' | 'completed' | 'dnf'
+  seriesId?: number
   seriesName?: string
-  seriesIndex?: number
+  volumeNumber?: number
 }
 
 export interface SaveBookResult {
@@ -110,6 +111,28 @@ export async function saveBook(
         }
       }
 
+      // Handle series: use provided seriesId or create/find by name
+      let seriesId: number | undefined = options.seriesId
+      if (!seriesId && options.seriesName) {
+        // Try to find existing series by name
+        const existingSeries = await payload.find({
+          collection: 'series',
+          where: { name: { equals: options.seriesName } },
+          limit: 1,
+        })
+
+        if (existingSeries.docs.length > 0) {
+          seriesId = existingSeries.docs[0].id
+        } else {
+          // Create new series
+          const newSeries = await payload.create({
+            collection: 'series',
+            data: { name: options.seriesName },
+          })
+          seriesId = newSeries.id
+        }
+      }
+
       // Create the book
       const newBook = await payload.create({
         collection: 'books',
@@ -121,8 +144,8 @@ export async function saveBook(
           cover: coverId,
           pageCount: bookDetails.pageCount,
           googleBooksId: bookDetails.googleBooksId,
-          seriesName: options.seriesName,
-          seriesIndex: options.seriesIndex,
+          series: seriesId,
+          volumeNumber: options.volumeNumber,
         },
       })
 
