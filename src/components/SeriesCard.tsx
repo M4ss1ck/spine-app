@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { BookCard } from './BookCard'
 import { SearchBookDialog } from './SearchBookDialog'
 import { Button } from './ui/button'
+import { getStatusColor, getStatusLabel } from '@/lib/status-utils'
 
 interface SeriesCardProps {
   series: Series & { cover?: Media | number | null }
@@ -28,34 +29,6 @@ export function SeriesCard({ series, books, onUpdate }: SeriesCardProps) {
 
   // Get up to 3 covers for stacking
   const coversToShow = sortedBooks.slice(0, 3)
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'reading':
-        return 'bg-green-500/20 text-green-400'
-      case 'completed':
-        return 'bg-blue-500/20 text-blue-400'
-      case 'dnf':
-        return 'bg-red-500/20 text-red-400'
-      default:
-        return 'bg-muted text-muted-foreground'
-    }
-  }
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'tbr':
-        return 'To Read'
-      case 'reading':
-        return 'Reading'
-      case 'completed':
-        return 'Completed'
-      case 'dnf':
-        return 'DNF'
-      default:
-        return status
-    }
-  }
 
   return (
     <>

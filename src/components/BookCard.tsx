@@ -7,6 +7,7 @@ import { Progress } from '@/components/ui/progress'
 import { BookOpen } from 'lucide-react'
 import type { ReadProgress, Book, Media } from '@/payload-types'
 import { EditBookDialog } from './EditBookDialog'
+import { getStatusColor, getStatusLabel } from '@/lib/status-utils'
 
 interface BookCardProps {
   progress: ReadProgress & {
@@ -26,34 +27,6 @@ export function BookCard({ progress, onUpdate }: BookCardProps) {
   const progressPercent = Math.min(Math.round((currentPage / pageCount) * 100), 100)
 
   const coverUrl = book.cover && typeof book.cover === 'object' ? book.cover.url : null
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'reading':
-        return 'bg-green-500/20 text-green-400'
-      case 'completed':
-        return 'bg-blue-500/20 text-blue-400'
-      case 'dnf':
-        return 'bg-red-500/20 text-red-400'
-      default:
-        return 'bg-muted text-muted-foreground'
-    }
-  }
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'tbr':
-        return 'To Read'
-      case 'reading':
-        return 'Reading'
-      case 'completed':
-        return 'Completed'
-      case 'dnf':
-        return 'DNF'
-      default:
-        return status
-    }
-  }
 
   return (
     <>
