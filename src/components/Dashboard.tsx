@@ -40,10 +40,12 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [showScrollTop, setShowScrollTop] = useState(false)
+  const [isSearchExpanded, setIsSearchExpanded] = useState(false)
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
   const observerRef = useRef<IntersectionObserver | null>(null)
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   const loadProgress = useCallback(
     async (page: number = 1, append: boolean = false) => {
@@ -144,7 +146,18 @@ export default function Dashboard() {
   // Reload when status filter or debounced search changes
   useEffect(() => {
     if (isAuthenticated) {
+      // Store current focus state
+      const hadFocus = searchInputRef.current === document.activeElement
+
       loadProgress(1, false)
+
+      // Restore focus after the update
+      if (hadFocus && searchInputRef.current) {
+        // Use setTimeout to ensure focus is restored after React finishes rendering
+        setTimeout(() => {
+          searchInputRef.current?.focus()
+        }, 0)
+      }
     }
   }, [statusFilter, debouncedSearch, isAuthenticated, loadProgress])
 
@@ -244,21 +257,73 @@ export default function Dashboard() {
         ) : (
           <>
             {/* Filter Bar */}
-            <div className="mb-8 space-y-4">
-              {/* Search Input */}
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                <Input
-                  type="text"
-                  placeholder="Search by title, author, or series..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 h-12 text-base"
-                />
-              </div>
-
-              {/* Status Filter Chips */}
+            <div className="mb-8">
+              {/* Status Filter Chips with Search */}
               <div className="flex items-center gap-3 flex-wrap">
+                {/* Search Input - Expandable */}
+                <div
+                  className={`relative flex items-center transition-all duration-300 ease-in-out ${
+                    isSearchExpanded || searchQuery ? 'w-80' : 'w-12'
+                  }`}
+                  onMouseEnter={() => setIsSearchExpanded(true)}
+                  onMouseLeave={() => {
+                    if (!searchQuery && searchInputRef.current !== document.activeElement) {
+                      setIsSearchExpanded(false)
+                    }
+                  }}
+                >
+                  <div
+                    className={`absolute left-3 top-1/2 transform -translate-y-1/2 transition-all duration-300 z-10 ${
+                      isSearchExpanded || searchQuery ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  >
+                    <Search className="w-4 h-4 text-muted-foreground" />
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsSearchExpanded(true)
+                      setTimeout(() => searchInputRef.current?.focus(), 100)
+                    }}
+                    className={`absolute left-0 top-1/2 transform -translate-y-1/2 flex items-center justify-center rounded-full transition-all duration-300 px-4 py-2 ${
+                      isSearchExpanded || searchQuery
+                        ? 'opacity-0 pointer-events-none w-12 h-10'
+                        : 'opacity-100 bg-muted text-muted-foreground hover:bg-muted/80 w-12 h-10'
+                    }`}
+                    aria-label="Open search"
+                  >
+                    <Search className="w-4 h-4" />
+                  </button>
+                  <Input
+                    ref={searchInputRef}
+                    type="text"
+                    placeholder="Search..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setIsSearchExpanded(true)}
+                    onBlur={() => {
+                      if (!searchQuery) {
+                        setIsSearchExpanded(false)
+                      }
+                    }}
+                    className={`h-10 text-sm transition-all duration-300 rounded-full ${
+                      isSearchExpanded || searchQuery
+                        ? 'pl-9 pr-9 border-primary/50 shadow-sm opacity-100'
+                        : 'pl-3 pr-3 opacity-0 pointer-events-none'
+                    }`}
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => {
+                        setSearchQuery('')
+                        setIsSearchExpanded(false)
+                      }}
+                      className="absolute right-2 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors z-10"
+                      aria-label="Clear search"
+                    >
+                      <XCircle className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
                 <button
                   onClick={() => setStatusFilter('all')}
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-all hover:cursor-pointer ${
