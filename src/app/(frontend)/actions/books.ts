@@ -20,7 +20,8 @@ export async function searchBooks(query: string): Promise<BookSearchResult[]> {
   }
 
   try {
-    return await searchGoogleBooks(query, 10)
+    const cleanQuery = query.replace(/_/g, ' ')
+    return await searchGoogleBooks(cleanQuery, 20)
   } catch (error) {
     console.error('Error searching books:', error)
     throw new Error('Failed to search books. Please try again.')
@@ -423,10 +424,28 @@ export async function updateBook(
       }
     }
 
-    // Handle Cover URL
+    // Handle Cover URL (including base64 data URLs)
     if (data.coverUrl) {
       try {
-        const imageBuffer = await downloadCoverImage(data.coverUrl)
+        let imageBuffer: Buffer
+        let mimeType = 'image/jpeg'
+
+        // Check if it's a base64 data URL
+        if (data.coverUrl.startsWith('data:image/')) {
+          // Extract mime type and base64 data
+          const matches = data.coverUrl.match(/^data:([^;]+);base64,(.+)$/)
+          if (matches) {
+            mimeType = matches[1]
+            const base64Data = matches[2]
+            imageBuffer = Buffer.from(base64Data, 'base64')
+          } else {
+            throw new Error('Invalid base64 image format')
+          }
+        } else {
+          // Regular URL - download it
+          imageBuffer = await downloadCoverImage(data.coverUrl)
+        }
+
         const filename = generateCoverFilename(data.title || 'updated', 'manual-update')
         const uploadedMedia = await payload.create({
           collection: 'media',
@@ -434,7 +453,7 @@ export async function updateBook(
           file: {
             data: imageBuffer,
             name: filename,
-            mimetype: 'image/jpeg',
+            mimetype: mimeType,
             size: imageBuffer.length,
           },
         })
