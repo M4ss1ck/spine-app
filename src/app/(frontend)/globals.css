@@ -33,3 +33,18 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer utilities {
+  *::-webkit-scrollbar {
+    @apply w-1.5 h-1.5;
+  }
+  *::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    @apply transition-colors duration-200 rounded-md bg-primary hover:bg-primary/50;
+  }
+  *::-webkit-scrollbar-button {
+    @apply hidden;
+  }
+}
