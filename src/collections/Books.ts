@@ -1,4 +1,18 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Access } from 'payload'
+
+const isOwnerOrAdmin: Access = ({ req: { user } }) => {
+  if (!user) return false
+
+  // Admins can delete any book
+  if (user.roles?.includes('admin')) return true
+
+  // Users can only delete books they created
+  return {
+    createdBy: {
+      equals: user.id,
+    },
+  }
+}
 
 export const Books: CollectionConfig = {
   slug: 'books',
@@ -10,9 +24,19 @@ export const Books: CollectionConfig = {
     read: () => true,
     create: ({ req }) => Boolean(req.user),
     update: ({ req }) => req.user?.roles?.includes('admin') ?? false,
-    delete: ({ req }) => req.user?.roles?.includes('admin') ?? false,
+    delete: isOwnerOrAdmin,
   },
   fields: [
+    {
+      name: 'createdBy',
+      type: 'relationship',
+      relationTo: 'users',
+      required: true,
+      admin: {
+        position: 'sidebar',
+        description: 'The user who added this book to their library',
+      },
+    },
     {
       name: 'title',
       type: 'text',

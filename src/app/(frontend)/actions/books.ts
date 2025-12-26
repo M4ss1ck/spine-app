@@ -9,6 +9,7 @@ import {
   type BookSearchResult,
   searchGoogleBooks,
 } from '@/lib/google-books'
+import type { MoonReaderBook } from '@/lib/moonreader/parser'
 
 /**
  * Search for books using Google Books API
@@ -131,6 +132,7 @@ export async function saveBook(options: SaveBookOptions): Promise<SaveBookResult
     const newBook = await payload.create({
       collection: 'books',
       data: {
+        createdBy: user.id,
         title: bookTitle,
         authors: authorsList,
         description: options.description,
@@ -232,20 +234,32 @@ export async function updateReadProgress(
 /**
  * Get user's reading progress with book details
  */
-export async function getUserReadingProgress() {
+export async function getUserReadingProgress(page: number = 1, limit: number = 20) {
   const payload = await getPayload({ config })
 
   const cookieStore = await cookies()
   const token = cookieStore.get('payload-token')?.value
 
   if (!token) {
-    return { success: false, error: 'You must be logged in', data: [] }
+    return {
+      success: false,
+      error: 'You must be logged in',
+      data: [],
+      hasNextPage: false,
+      totalDocs: 0,
+    }
   }
 
   const { user } = await payload.auth({ headers: new Headers({ Authorization: `JWT ${token}` }) })
 
   if (!user) {
-    return { success: false, error: 'Invalid authentication', data: [] }
+    return {
+      success: false,
+      error: 'Invalid authentication',
+      data: [],
+      hasNextPage: false,
+      totalDocs: 0,
+    }
   }
 
   try {
@@ -254,15 +268,27 @@ export async function getUserReadingProgress() {
       where: { user: { equals: user.id } },
       depth: 2, // Populate book and cover
       sort: '-updatedAt',
+      page,
+      limit,
     })
 
     return {
       success: true,
       data: progress.docs,
+      hasNextPage: progress.hasNextPage,
+      totalDocs: progress.totalDocs,
+      page: progress.page,
+      totalPages: progress.totalPages,
     }
   } catch (error) {
     console.error('Error fetching progress:', error)
-    return { success: false, error: 'Failed to fetch progress', data: [] }
+    return {
+      success: false,
+      error: 'Failed to fetch progress',
+      data: [],
+      hasNextPage: false,
+      totalDocs: 0,
+    }
   }
 }
 
@@ -426,16 +452,135 @@ export async function deleteBook(
       id: progressId,
     })
 
-    // Delete Book (Since we assume personal copy/fork per the new logic)
+    // Delete Book (user can delete their own books via access control)
     await payload.delete({
       collection: 'books',
       id: bookId,
-      overrideAccess: true,
     })
 
     return { success: true }
   } catch (error) {
     console.error('Error deleting book:', error)
     return { success: false, error: 'Failed to delete book' }
+  }
+}
+
+export interface ImportMoonReaderBookData {
+  filename: string
+  author?: string
+  usedTime?: number
+  readWords?: number
+}
+
+export interface ImportBooksResult {
+  success: boolean
+  imported: number
+  failed: number
+  errors?: string[]
+}
+
+/**
+ * Import books from Moon+ Reader backup
+ */
+export async function importMoonReaderBooks(
+  books: ImportMoonReaderBookData[],
+): Promise<ImportBooksResult> {
+  const payload = await getPayload({ config })
+
+  // Get current user from cookies
+  const cookieStore = await cookies()
+  const token = cookieStore.get('payload-token')?.value
+
+  if (!token) {
+    return { success: false, imported: 0, failed: books.length, errors: ['You must be logged in'] }
+  }
+
+  const { user } = await payload.auth({ headers: new Headers({ Authorization: `JWT ${token}` }) })
+
+  if (!user) {
+    return { success: false, imported: 0, failed: books.length, errors: ['Invalid authentication'] }
+  }
+
+  let imported = 0
+  const errors: string[] = []
+
+  for (const bookData of books) {
+    try {
+      // Extract just the filename from the path (remove /sdcard/Books/ etc.)
+      const cleanFilename = bookData.filename.includes('/')
+        ? bookData.filename.substring(bookData.filename.lastIndexOf('/') + 1)
+        : bookData.filename
+
+      // Extract book title from filename (remove extension)
+      const title = cleanFilename?.replace(/\.(epub|pdf|mobi|azw3?)$/i, '') || 'Unknown Book'
+
+      // Prepare authors array
+      const authorsList = bookData.author
+        ? bookData.author.split(/[,;]/).map((name) => ({ name: name.trim() }))
+        : []
+      console.log('authorsList:', authorsList)
+
+      // Determine reading status based on reading time
+      let status: 'tbr' | 'reading' | 'completed' | 'dnf' = 'completed'
+      if (bookData.usedTime && bookData.usedTime > 0) {
+        // If they've spent time reading, mark as completed
+        status = 'completed'
+      } else {
+        status = 'tbr'
+      }
+
+      // Check if book already exists for this user
+      const existingProgress = await payload.find({
+        collection: 'read-progress',
+        where: {
+          and: [
+            { user: { equals: user.id } },
+            {
+              'book.title': { equals: title },
+            },
+          ],
+        },
+        limit: 1,
+      })
+
+      if (existingProgress.docs.length > 0) {
+        // Skip if already imported
+        console.log(`Book already exists: ${title}`)
+        continue
+      }
+
+      // Create the book
+      const newBook = await payload.create({
+        collection: 'books',
+        data: {
+          createdBy: user.id,
+          title,
+          authors: authorsList,
+        },
+      })
+
+      // Create reading progress entry
+      await payload.create({
+        collection: 'read-progress',
+        data: {
+          user: user.id,
+          book: newBook.id,
+          status,
+          currentPage: 0,
+        },
+      })
+
+      imported++
+    } catch (error) {
+      console.error(`Error importing book ${bookData.filename}:`, error)
+      errors.push(`Failed to import ${bookData.filename}`)
+    }
+  }
+
+  return {
+    success: imported > 0,
+    imported,
+    failed: books.length - imported,
+    errors: errors.length > 0 ? errors : undefined,
   }
 }

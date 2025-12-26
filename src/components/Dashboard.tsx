@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
-import { Library } from 'lucide-react'
+import { Library, Loader2 } from 'lucide-react'
 import { BookCard } from '@/components/BookCard'
 import { SeriesCard } from '@/components/SeriesCard'
 import { SearchBookDialog } from '@/components/SearchBookDialog'
+import { ImportMoonReaderDialog } from '@/components/ImportMoonReaderDialog'
 import { UserMenu } from '@/components/UserMenu'
 import { useAuth } from '@/components/AuthProvider'
 import { getUserReadingProgress } from '@/app/(frontend)/actions/books'
@@ -18,23 +19,82 @@ type ProgressWithBook = ReadProgress & {
 export default function Dashboard() {
   const [progress, setProgress] = useState<ProgressWithBook[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [hasNextPage, setHasNextPage] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
+  const observerRef = useRef<IntersectionObserver | null>(null)
+  const loadMoreRef = useRef<HTMLDivElement | null>(null)
 
-  const loadProgress = useCallback(async () => {
-    const result = await getUserReadingProgress()
-    if (result.success) {
-      setProgress(result.data as ProgressWithBook[])
+  const loadProgress = useCallback(async (page: number = 1, append: boolean = false) => {
+    if (append) {
+      setIsLoadingMore(true)
+    } else {
+      setIsLoading(true)
     }
-    setIsLoading(false)
+
+    const result = await getUserReadingProgress(page, 20)
+    if (result.success) {
+      if (append) {
+        setProgress(prev => [...prev, ...result.data as ProgressWithBook[]])
+      } else {
+        setProgress(result.data as ProgressWithBook[])
+      }
+      setHasNextPage(result.hasNextPage || false)
+      setCurrentPage(page)
+    }
+    
+    if (append) {
+      setIsLoadingMore(false)
+    } else {
+      setIsLoading(false)
+    }
   }, [])
+
+  const loadMore = useCallback(() => {
+    if (!isLoadingMore && hasNextPage) {
+      loadProgress(currentPage + 1, true)
+    }
+  }, [isLoadingMore, hasNextPage, currentPage, loadProgress])
+
+  // Set up intersection observer for infinite scroll
+  useEffect(() => {
+    if (observerRef.current) {
+      observerRef.current.disconnect()
+    }
+
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasNextPage && !isLoadingMore) {
+          loadMore()
+        }
+      },
+      { threshold: 0.1 }
+    )
+
+    if (loadMoreRef.current) {
+      observerRef.current.observe(loadMoreRef.current)
+    }
+
+    return () => {
+      if (observerRef.current) {
+        observerRef.current.disconnect()
+      }
+    }
+  }, [hasNextPage, isLoadingMore, loadMore])
 
   useEffect(() => {
     if (isAuthenticated) {
-      loadProgress()
+      loadProgress(1, false)
     } else if (!isAuthLoading) {
       setIsLoading(false)
     }
-  }, [loadProgress, isAuthenticated, isAuthLoading])
+  }, [isAuthenticated, isAuthLoading, loadProgress])
+
+  // Wrapper function for child components to reload from start
+  const reloadFromStart = useCallback(() => {
+    loadProgress(1, false)
+  }, [loadProgress])
 
   // Group books by status and series
   const groupBooksByStatusAndSeries = (progressList: ProgressWithBook[]) => {
@@ -101,7 +161,12 @@ export default function Dashboard() {
               <h1 className="text-2xl font-bold">Spine</h1>
             </Link>
             <div className="flex items-center gap-4">
-              {isAuthenticated && <SearchBookDialog onBookAdded={loadProgress} />}
+              {isAuthenticated && (
+                <>
+                  <ImportMoonReaderDialog />
+                  <SearchBookDialog onBookAdded={reloadFromStart} />
+                </>
+              )}
               <UserMenu />
             </div>
           </div>
@@ -128,7 +193,10 @@ export default function Dashboard() {
             <p className="text-muted-foreground mb-6">
               Start tracking your reading by adding your first book
             </p>
-            <SearchBookDialog onBookAdded={loadProgress} />
+            <div className="flex gap-3">
+              <SearchBookDialog onBookAdded={reloadFromStart} />
+              <ImportMoonReaderDialog />
+            </div>
           </div>
         ) : (
           <div className="space-y-10">
@@ -145,11 +213,11 @@ export default function Dashboard() {
                       key={series.id}
                       series={series}
                       books={books}
-                      onUpdate={loadProgress}
+                      onUpdate={reloadFromStart}
                     />
                   ))}
                   {groupedBooks.reading.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={loadProgress} />
+                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
                   ))}
                 </div>
               </section>
@@ -168,11 +236,11 @@ export default function Dashboard() {
                       key={series.id}
                       series={series}
                       books={books}
-                      onUpdate={loadProgress}
+                      onUpdate={reloadFromStart}
                     />
                   ))}
                   {groupedBooks.tbr.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={loadProgress} />
+                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
                   ))}
                 </div>
               </section>
@@ -192,11 +260,11 @@ export default function Dashboard() {
                         key={series.id}
                         series={series}
                         books={books}
-                        onUpdate={loadProgress}
+                        onUpdate={reloadFromStart}
                       />
                     ))}
                   {groupedBooks.completed?.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={loadProgress} />
+                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
                   ))}
                   {groupedBooks.dnf &&
                     Array.from(groupedBooks.dnf.series.values()).map(({ series, books }) => (
@@ -204,14 +272,29 @@ export default function Dashboard() {
                         key={series.id}
                         series={series}
                         books={books}
-                        onUpdate={loadProgress}
+                        onUpdate={reloadFromStart}
                       />
                     ))}
                   {groupedBooks.dnf?.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={loadProgress} />
+                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
                   ))}
                 </div>
               </section>
+            )}
+          </div>
+        )}
+
+        {/* Infinite scroll trigger and loading indicator */}
+        {progress.length > 0 && (
+          <div ref={loadMoreRef} className="py-8 flex justify-center">
+            {isLoadingMore && (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span className="text-sm">Loading more books...</span>
+              </div>
+            )}
+            {!hasNextPage && !isLoadingMore && progress.length >= 20 && (
+              <p className="text-sm text-muted-foreground">You've reached the end of your library</p>
             )}
           </div>
         )}

@@ -173,6 +173,10 @@ export interface Media {
  */
 export interface Book {
   id: number;
+  /**
+   * The user who added this book to their library
+   */
+  createdBy: number | User;
   title: string;
   authors?:
     | {
@@ -366,6 +370,7 @@ export interface MediaSelect<T extends boolean = true> {
  * via the `definition` "books_select".
  */
 export interface BooksSelect<T extends boolean = true> {
+  createdBy?: T;
   title?: T;
   authors?:
     | T
