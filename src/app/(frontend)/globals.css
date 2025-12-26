@@ -48,3 +48,133 @@
     @apply hidden;
   }
 }
+
+/* Tiptap Prose Styles */
+.prose {
+  color: var(--color-foreground);
+}
+
+.prose :where(p):not(:where([class~="not-prose"] *)) {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.prose :where(h1):not(:where([class~="not-prose"] *)) {
+  font-size: 1.5em;
+  font-weight: 700;
+  margin-top: 0.75em;
+  margin-bottom: 0.5em;
+  line-height: 1.25;
+}
+
+.prose :where(h2):not(:where([class~="not-prose"] *)) {
+  font-size: 1.25em;
+  font-weight: 600;
+  margin-top: 0.75em;
+  margin-bottom: 0.5em;
+  line-height: 1.3;
+}
+
+.prose :where(h3):not(:where([class~="not-prose"] *)) {
+  font-size: 1.125em;
+  font-weight: 600;
+  margin-top: 0.75em;
+  margin-bottom: 0.5em;
+  line-height: 1.4;
+}
+
+.prose :where(ul):not(:where([class~="not-prose"] *)) {
+  list-style-type: disc;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  padding-left: 1.625em;
+}
+
+.prose :where(ol):not(:where([class~="not-prose"] *)) {
+  list-style-type: decimal;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  padding-left: 1.625em;
+}
+
+.prose :where(li):not(:where([class~="not-prose"] *)) {
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+}
+
+.prose :where(blockquote):not(:where([class~="not-prose"] *)) {
+  font-style: italic;
+  border-left: 0.25rem solid var(--color-border);
+  padding-left: 1em;
+  margin-top: 1em;
+  margin-bottom: 1em;
+  color: var(--color-muted-foreground);
+}
+
+.prose :where(code):not(:where([class~="not-prose"] *)) {
+  background-color: var(--color-muted);
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+  font-family: monospace;
+}
+
+.prose :where(strong):not(:where([class~="not-prose"] *)) {
+  font-weight: 600;
+}
+
+.prose :where(em):not(:where([class~="not-prose"] *)) {
+  font-style: italic;
+}
+
+.prose :where(a):not(:where([class~="not-prose"] *)) {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.prose :where(a):not(:where([class~="not-prose"] *)):hover {
+  color: var(--color-primary);
+  opacity: 0.8;
+}
+
+.prose mark {
+  background-color: rgba(251, 191, 36, 0.3);
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.125rem;
+}
+
+/* Prose Invert for dark overlays */
+.prose-invert {
+  color: white;
+}
+
+.prose-invert :where(h1, h2, h3, h4, h5, h6):not(:where([class~="not-prose"] *)) {
+  color: white;
+}
+
+.prose-invert :where(p):not(:where([class~="not-prose"] *)) {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.prose-invert :where(blockquote):not(:where([class~="not-prose"] *)) {
+  border-left-color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.prose-invert :where(code):not(:where([class~="not-prose"] *)) {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.prose-invert :where(a):not(:where([class~="not-prose"] *)) {
+  color: hsl(38 92% 60%);
+}
+
+.prose-invert :where(a):not(:where([class~="not-prose"] *)):hover {
+  color: hsl(38 92% 70%);
+}
+
+.prose-invert mark {
+  background-color: rgba(251, 191, 36, 0.4);
+  color: white;
+}

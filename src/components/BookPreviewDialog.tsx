@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -21,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { RichTextEditor } from '@/components/RichTextEditor'
 import { saveBook } from '@/app/(frontend)/actions/books'
 import type { BookSearchResult } from '@/lib/google-books'
 
@@ -87,15 +87,15 @@ export function BookPreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add Book to Library</DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6 mt-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-6 mt-4">
           {/* Cover Preview */}
           <div className="space-y-4">
-            <div className="aspect-[2/3] bg-muted rounded relative overflow-hidden border">
+            <div className="aspect-2/3 bg-muted rounded relative overflow-hidden border">
               {coverUrl ? (
                 <Image src={coverUrl} alt="Book cover" fill className="object-cover" />
               ) : (
@@ -179,17 +179,13 @@ export function BookPreviewDialog({
                 </div>
               </div>
             </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={4}
-              />
-            </div>
           </div>
+        </div>
+
+        {/* Full Width: Description */}
+        <div className="grid gap-2 mt-4">
+          <Label htmlFor="description">Description</Label>
+          <RichTextEditor content={description} onChange={setDescription} />
         </div>
 
         {error && (

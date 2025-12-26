@@ -56,6 +56,9 @@ export const Books: CollectionConfig = {
     {
       name: 'description',
       type: 'textarea',
+      admin: {
+        description: 'Rich text description of the book (stored as HTML)',
+      },
     },
     {
       name: 'isbn',

@@ -184,6 +184,9 @@ export interface Book {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Rich text description of the book (stored as HTML)
+   */
   description?: string | null;
   isbn?: string | null;
   cover?: (number | null) | Media;

@@ -4,10 +4,11 @@ import Image from 'next/image'
 import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { BookOpen } from 'lucide-react'
+import { BookOpen, Pencil } from 'lucide-react'
 import type { ReadProgress, Book, Media } from '@/payload-types'
 import { EditBookDialog } from './EditBookDialog'
 import { getStatusColor, getStatusLabel } from '@/lib/status-utils'
+import { Button } from './ui/button'
 
 interface BookCardProps {
   progress: ReadProgress & {
@@ -21,6 +22,7 @@ interface BookCardProps {
 export function BookCard({ progress, onUpdate }: BookCardProps) {
   const book = progress.book as Book & { cover?: Media | null }
   const [isEditing, setIsEditing] = useState(false)
+  const [isHovered, setIsHovered] = useState(false)
   // We use this for display only now
   const currentPage = progress.currentPage || 0
   const pageCount = book.pageCount || 100
@@ -33,6 +35,8 @@ export function BookCard({ progress, onUpdate }: BookCardProps) {
       <Card
         className="overflow-hidden group hover:shadow-lg transition-shadow cursor-pointer relative"
         onClick={() => setIsEditing(true)}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
       >
         <div className="relative aspect-2/3 bg-muted">
           {coverUrl ? (
@@ -56,12 +60,28 @@ export function BookCard({ progress, onUpdate }: BookCardProps) {
             {getStatusLabel(progress.status)}
           </div>
 
-          {/* Hover overlay hint */}
-          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-            <span className="bg-background/80 text-foreground px-3 py-1 rounded text-xs font-medium backdrop-blur-sm">
-              Edit
-            </span>
-          </div>
+          {/* Edit button */}
+          <Button
+            size="sm"
+            variant="secondary"
+            className="absolute top-2 left-2 h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+            onClick={(e) => {
+              e.stopPropagation()
+              setIsEditing(true)
+            }}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+
+          {/* Hover overlay with description */}
+          {isHovered && book.description && (
+            <div className="absolute inset-0 bg-black/30 transition-opacity flex flex-col justify-start p-4 z-5 overflow-hidden">
+              <div
+                className="prose prose-sm prose-invert max-w-none text-white"
+                dangerouslySetInnerHTML={{ __html: book.description }}
+              />
+            </div>
+          )}
         </div>
 
         <CardContent className="p-4">

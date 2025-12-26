@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -21,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { RichTextEditor } from '@/components/RichTextEditor'
 import { updateBook, deleteBook } from '@/app/(frontend)/actions/books'
 import type { ReadProgress, Book, Media } from '@/payload-types'
 import { useRouter } from 'next/navigation'
@@ -114,12 +114,13 @@ export function EditBookDialog({ open, onOpenChange, progress, onUpdate }: EditB
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Book</DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6 mt-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-6 mt-4">
+          {/* Left Column: Cover */}
           <div className="space-y-4">
             <div className="aspect-2/3 bg-muted rounded relative overflow-hidden border">
               {coverUrl ? (
@@ -143,6 +144,7 @@ export function EditBookDialog({ open, onOpenChange, progress, onUpdate }: EditB
             </div>
           </div>
 
+          {/* Right Column: Book Details */}
           <div className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="edit-title">Title</Label>
@@ -206,17 +208,13 @@ export function EditBookDialog({ open, onOpenChange, progress, onUpdate }: EditB
                 </div>
               </div>
             </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={4}
-              />
-            </div>
           </div>
+        </div>
+
+        {/* Full Width: Description */}
+        <div className="grid gap-2 mt-4">
+          <Label htmlFor="edit-description">Description</Label>
+          <RichTextEditor content={description} onChange={setDescription} />
         </div>
 
         {error && (
