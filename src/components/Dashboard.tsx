@@ -2,12 +2,23 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
-import { Library, Loader2 } from 'lucide-react'
+import {
+  Library,
+  Loader2,
+  Search,
+  BookOpen,
+  BookMarked,
+  CheckCircle2,
+  XCircle,
+  ArrowUp,
+} from 'lucide-react'
 import { BookCard } from '@/components/BookCard'
 import { SeriesCard } from '@/components/SeriesCard'
 import { SearchBookDialog } from '@/components/SearchBookDialog'
 import { ImportMoonReaderDialog } from '@/components/ImportMoonReaderDialog'
 import { UserMenu } from '@/components/UserMenu'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useAuth } from '@/components/AuthProvider'
 import { getUserReadingProgress } from '@/app/(frontend)/actions/books'
 import type { ReadProgress, Book, Media, Series } from '@/payload-types'
@@ -16,46 +27,85 @@ type ProgressWithBook = ReadProgress & {
   book: Book & { cover?: Media | number | null; series?: Series | number | null }
 }
 
+type StatusFilter = 'all' | 'tbr' | 'reading' | 'completed' | 'dnf'
+
 export default function Dashboard() {
   const [progress, setProgress] = useState<ProgressWithBook[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [hasNextPage, setHasNextPage] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
+  const [totalDocs, setTotalDocs] = useState(0)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [showScrollTop, setShowScrollTop] = useState(false)
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth()
   const observerRef = useRef<IntersectionObserver | null>(null)
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
-  const loadProgress = useCallback(async (page: number = 1, append: boolean = false) => {
-    if (append) {
-      setIsLoadingMore(true)
-    } else {
-      setIsLoading(true)
-    }
-
-    const result = await getUserReadingProgress(page, 20)
-    if (result.success) {
+  const loadProgress = useCallback(
+    async (page: number = 1, append: boolean = false) => {
       if (append) {
-        setProgress(prev => [...prev, ...result.data as ProgressWithBook[]])
+        setIsLoadingMore(true)
       } else {
-        setProgress(result.data as ProgressWithBook[])
+        setIsLoading(true)
       }
-      setHasNextPage(result.hasNextPage || false)
-      setCurrentPage(page)
-    }
-    
-    if (append) {
-      setIsLoadingMore(false)
-    } else {
-      setIsLoading(false)
-    }
-  }, [])
+
+      const result = await getUserReadingProgress(page, 20, statusFilter, debouncedSearch)
+      if (result.success) {
+        if (append) {
+          setProgress((prev) => [...prev, ...(result.data as ProgressWithBook[])])
+        } else {
+          setProgress(result.data as ProgressWithBook[])
+        }
+        setHasNextPage(result.hasNextPage || false)
+        setTotalDocs(result.totalDocs || 0)
+        setCurrentPage(page)
+      }
+
+      if (append) {
+        setIsLoadingMore(false)
+      } else {
+        setIsLoading(false)
+      }
+    },
+    [statusFilter, debouncedSearch],
+  )
 
   const loadMore = useCallback(() => {
     if (!isLoadingMore && hasNextPage) {
       loadProgress(currentPage + 1, true)
     }
   }, [isLoadingMore, hasNextPage, currentPage, loadProgress])
+
+  // Debounce search query
+  useEffect(() => {
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current)
+    }
+
+    searchTimeoutRef.current = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+    }, 500)
+
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current)
+      }
+    }
+  }, [searchQuery])
+
+  // Scroll to top button visibility
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowScrollTop(window.scrollY > 500)
+    }
+
+    window.addEventListener('scroll', handleScroll)
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
 
   // Set up intersection observer for infinite scroll
   useEffect(() => {
@@ -69,7 +119,7 @@ export default function Dashboard() {
           loadMore()
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.1 },
     )
 
     if (loadMoreRef.current) {
@@ -91,64 +141,57 @@ export default function Dashboard() {
     }
   }, [isAuthenticated, isAuthLoading, loadProgress])
 
+  // Reload when status filter or debounced search changes
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadProgress(1, false)
+    }
+  }, [statusFilter, debouncedSearch, isAuthenticated, loadProgress])
+
   // Wrapper function for child components to reload from start
   const reloadFromStart = useCallback(() => {
     loadProgress(1, false)
   }, [loadProgress])
 
-  // Group books by status and series
-  const groupBooksByStatusAndSeries = (progressList: ProgressWithBook[]) => {
-    const grouped: {
-      [status: string]: {
-        series: Map<
-          string,
-          {
-            series: Series
-            books: ProgressWithBook[]
-          }
-        >
-        standaloneBooks: ProgressWithBook[]
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // Group books by series for display
+  const groupBooksBySeries = (progressList: ProgressWithBook[]) => {
+    const seriesMap = new Map<
+      string,
+      {
+        series: Series
+        books: ProgressWithBook[]
       }
-    } = {}
+    >()
+    const standaloneBooks: ProgressWithBook[] = []
 
     progressList.forEach((p) => {
-      const status = p.status
-      if (!grouped[status]) {
-        grouped[status] = {
-          series: new Map(),
-          standaloneBooks: [],
-        }
-      }
-
       const book = p.book as Book & { series?: Series | number | null }
       const series = book.series && typeof book.series === 'object' ? book.series : null
 
       if (series && series.id) {
         const seriesId = String(series.id)
-        const existing = grouped[status].series.get(seriesId)
+        const existing = seriesMap.get(seriesId)
         if (existing) {
           existing.books.push(p)
         } else {
-          grouped[status].series.set(seriesId, {
+          seriesMap.set(seriesId, {
             series,
             books: [p],
           })
         }
       } else {
-        grouped[status].standaloneBooks.push(p)
+        standaloneBooks.push(p)
       }
     })
 
-    return grouped
+    return { seriesMap, standaloneBooks }
   }
 
-  const groupedBooks = groupBooksByStatusAndSeries(progress)
-
-  const hasBooks = (status: string) => {
-    const group = groupedBooks[status]
-    if (!group) return false
-    return group.series.size > 0 || group.standaloneBooks.length > 0
-  }
+  const { seriesMap, standaloneBooks } = groupBooksBySeries(progress)
 
   return (
     <div className="min-h-screen">
@@ -186,7 +229,7 @@ export default function Dashboard() {
               Login to start tracking your reading progress
             </p>
           </div>
-        ) : progress.length === 0 ? (
+        ) : totalDocs === 0 && statusFilter === 'all' && !debouncedSearch ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <Library className="w-16 h-16 text-muted-foreground/50 mb-4" />
             <h2 className="text-xl font-semibold mb-2">Your library is empty</h2>
@@ -199,89 +242,120 @@ export default function Dashboard() {
             </div>
           </div>
         ) : (
-          <div className="space-y-10">
-            {/* Currently Reading */}
-            {hasBooks('reading') && (
-              <section>
-                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-green-500" />
-                  Currently Reading
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                  {Array.from(groupedBooks.reading.series.values()).map(({ series, books }) => (
-                    <SeriesCard
-                      key={series.id}
-                      series={series}
-                      books={books}
-                      onUpdate={reloadFromStart}
-                    />
-                  ))}
-                  {groupedBooks.reading.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
-                  ))}
-                </div>
-              </section>
-            )}
+          <>
+            {/* Filter Bar */}
+            <div className="mb-8 space-y-4">
+              {/* Search Input */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Search by title, author, or series..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 h-12 text-base"
+                />
+              </div>
 
-            {/* To Be Read */}
-            {hasBooks('tbr') && (
-              <section>
-                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-muted-foreground" />
+              {/* Status Filter Chips */}
+              <div className="flex items-center gap-3 flex-wrap">
+                <button
+                  onClick={() => setStatusFilter('all')}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all hover:cursor-pointer ${
+                    statusFilter === 'all'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  }`}
+                >
+                  <Library className="w-4 h-4 inline mr-2" />
+                  All Books
+                </button>
+                <button
+                  onClick={() => setStatusFilter('reading')}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all hover:cursor-pointer ${
+                    statusFilter === 'reading'
+                      ? 'bg-green-500 text-white shadow-sm'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4 inline mr-2" />
+                  Reading
+                </button>
+                <button
+                  onClick={() => setStatusFilter('tbr')}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all hover:cursor-pointer ${
+                    statusFilter === 'tbr'
+                      ? 'bg-blue-500 text-white shadow-sm'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  }`}
+                >
+                  <BookMarked className="w-4 h-4 inline mr-2" />
                   To Be Read
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                  {Array.from(groupedBooks.tbr.series.values()).map(({ series, books }) => (
-                    <SeriesCard
-                      key={series.id}
-                      series={series}
-                      books={books}
-                      onUpdate={reloadFromStart}
-                    />
-                  ))}
-                  {groupedBooks.tbr.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Completed */}
-            {(hasBooks('completed') || hasBooks('dnf')) && (
-              <section>
-                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                </button>
+                <button
+                  onClick={() => setStatusFilter('completed')}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all hover:cursor-pointer ${
+                    statusFilter === 'completed'
+                      ? 'bg-purple-500 text-white shadow-sm'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4 inline mr-2" />
                   Completed
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                  {groupedBooks.completed &&
-                    Array.from(groupedBooks.completed.series.values()).map(({ series, books }) => (
-                      <SeriesCard
-                        key={series.id}
-                        series={series}
-                        books={books}
-                        onUpdate={reloadFromStart}
-                      />
-                    ))}
-                  {groupedBooks.completed?.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
-                  ))}
-                  {groupedBooks.dnf &&
-                    Array.from(groupedBooks.dnf.series.values()).map(({ series, books }) => (
-                      <SeriesCard
-                        key={series.id}
-                        series={series}
-                        books={books}
-                        onUpdate={reloadFromStart}
-                      />
-                    ))}
-                  {groupedBooks.dnf?.standaloneBooks.map((p) => (
-                    <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
-                  ))}
+                </button>
+                <button
+                  onClick={() => setStatusFilter('dnf')}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all hover:cursor-pointer ${
+                    statusFilter === 'dnf'
+                      ? 'bg-orange-500 text-white shadow-sm'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  }`}
+                >
+                  <XCircle className="w-4 h-4 inline mr-2" />
+                  Did Not Finish
+                </button>
+
+                {/* Book Counter */}
+                <div className="ml-auto flex items-center gap-2 px-4 py-2 bg-muted/50 rounded-full">
+                  <span className="text-sm font-medium">
+                    {progress.length} of {totalDocs}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    book{totalDocs !== 1 ? 's' : ''}
+                  </span>
                 </div>
-              </section>
+              </div>
+            </div>
+
+            {/* Books Grid */}
+            {progress.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {/* Render series cards first */}
+                {Array.from(seriesMap.values()).map(({ series, books }) => (
+                  <SeriesCard
+                    key={series.id}
+                    series={series}
+                    books={books}
+                    onUpdate={reloadFromStart}
+                  />
+                ))}
+                {/* Render standalone books */}
+                {standaloneBooks.map((p) => (
+                  <BookCard key={p.id} progress={p} onUpdate={reloadFromStart} />
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <Search className="w-16 h-16 text-muted-foreground/50 mb-4" />
+                <h2 className="text-xl font-semibold mb-2">No books found</h2>
+                <p className="text-muted-foreground mb-6">
+                  {searchQuery
+                    ? `No books match "${searchQuery}"`
+                    : 'Try changing the filter to see more books'}
+                </p>
+              </div>
             )}
-          </div>
+          </>
         )}
 
         {/* Infinite scroll trigger and loading indicator */}
@@ -294,11 +368,25 @@ export default function Dashboard() {
               </div>
             )}
             {!hasNextPage && !isLoadingMore && progress.length >= 20 && (
-              <p className="text-sm text-muted-foreground">You've reached the end of your library</p>
+              <p className="text-sm text-muted-foreground">
+                You've reached the end of your library
+              </p>
             )}
           </div>
         )}
       </div>
+
+      {/* Scroll to top button */}
+      {showScrollTop && (
+        <Button
+          onClick={scrollToTop}
+          size="icon"
+          className="fixed bottom-8 right-8 h-12 w-12 rounded-full shadow-lg z-40"
+          aria-label="Scroll to top"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </Button>
+      )}
     </div>
   )
 }

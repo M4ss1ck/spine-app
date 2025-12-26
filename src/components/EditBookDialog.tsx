@@ -121,7 +121,7 @@ export function EditBookDialog({ open, onOpenChange, progress, onUpdate }: EditB
 
         <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6 mt-4">
           <div className="space-y-4">
-            <div className="aspect-[2/3] bg-muted rounded relative overflow-hidden border">
+            <div className="aspect-2/3 bg-muted rounded relative overflow-hidden border">
               {coverUrl ? (
                 <Image src={coverUrl} alt="Book cover" fill className="object-cover" />
               ) : (

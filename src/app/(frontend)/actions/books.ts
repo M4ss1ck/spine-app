@@ -234,7 +234,12 @@ export async function updateReadProgress(
 /**
  * Get user's reading progress with book details
  */
-export async function getUserReadingProgress(page: number = 1, limit: number = 20) {
+export async function getUserReadingProgress(
+  page: number = 1,
+  limit: number = 20,
+  status?: 'tbr' | 'reading' | 'completed' | 'dnf' | 'all',
+  searchQuery?: string,
+) {
   const payload = await getPayload({ config })
 
   const cookieStore = await cookies()
@@ -263,9 +268,46 @@ export async function getUserReadingProgress(page: number = 1, limit: number = 2
   }
 
   try {
+    // Build where clause
+    const whereClause: any = { user: { equals: user.id } }
+
+    // Add status filter if specified and not 'all'
+    if (status && status !== 'all') {
+      whereClause.status = { equals: status }
+    }
+
+    // Add search filter if provided
+    if (searchQuery && searchQuery.trim()) {
+      const searchConditions: any[] = []
+
+      // Search in book title
+      searchConditions.push({
+        'book.title': {
+          contains: searchQuery.trim(),
+        },
+      })
+
+      // Search in book authors (join search)
+      searchConditions.push({
+        'book.authors.name': {
+          contains: searchQuery.trim(),
+        },
+      })
+
+      // Search in series name
+      searchConditions.push({
+        'book.series.name': {
+          contains: searchQuery.trim(),
+        },
+      })
+
+      // Add OR condition for search
+      whereClause.or = searchConditions
+    }
+
     const progress = await payload.find({
       collection: 'read-progress',
-      where: { user: { equals: user.id } },
+      where: whereClause,
       depth: 2, // Populate book and cover
       sort: '-updatedAt',
       page,

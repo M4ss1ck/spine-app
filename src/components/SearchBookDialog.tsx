@@ -100,7 +100,7 @@ export function SearchBookDialog({ onBookAdded }: SearchBookDialogProps) {
               >
                 <CardContent className="p-3">
                   <div className="flex gap-4">
-                    <div className="w-16 h-24 bg-muted rounded flex-shrink-0 relative">
+                    <div className="w-16 h-24 bg-muted rounded shrink-0 relative">
                       {book.thumbnailUrl ? (
                         <Image
                           src={book.thumbnailUrl}
@@ -133,7 +133,7 @@ export function SearchBookDialog({ onBookAdded }: SearchBookDialogProps) {
                       )}
                     </div>
 
-                    <div className="flex flex-col gap-2 flex-shrink-0 justify-center">
+                    <div className="flex flex-col gap-2 shrink-0 justify-center">
                       <Button size="sm" variant="outline" onClick={() => setSelectedBook(book)}>
                         Select
                       </Button>
