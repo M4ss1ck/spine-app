@@ -1,67 +1,194 @@
-# Payload Blank Template
+# Spine App
 
-This template comes configured with the bare minimum to get started on anything you need.
+A book tracking application built with [Payload CMS](https://payloadcms.com/) and [Next.js](https://nextjs.org/). Track your reading progress, manage your book collection, and organize books into series.
 
-## Quick start
+## Tech Stack
 
-This template can be deployed directly from our Cloud hosting and it will setup MongoDB and cloud S3 object storage for media.
+- **Framework:** Next.js 15 with App Router
+- **CMS:** Payload CMS 3.x
+- **Database:** PostgreSQL 16
+- **Object Storage:** MinIO (S3-compatible)
+- **Styling:** Tailwind CSS
+- **Package Manager:** pnpm
 
-## Quick Start - local setup
+## Local Development
 
-To spin up this template locally, follow these steps:
+### Prerequisites
 
-### Clone
+- [Node.js](https://nodejs.org/) 22.x or later
+- [pnpm](https://pnpm.io/) (recommended) or npm
+- [Docker](https://www.docker.com/) and Docker Compose
 
-After you click the `Deploy` button above, you'll want to have standalone copy of this repo on your machine. If you've already cloned this repo, skip to [Development](#development).
+### Option 1: Full Docker Setup (Recommended)
 
-### Development
+The easiest way to get started is using Docker Compose, which sets up the app, PostgreSQL, and MinIO automatically.
 
-1. First [clone the repo](#clone) if you have not done so already
-2. `cd my-project && cp .env.example .env` to copy the example environment variables. You'll need to add the `MONGODB_URL` from your Cloud project to your `.env` if you want to use S3 storage and the MongoDB database that was created for you.
+1. Clone the repository:
 
-3. `pnpm install && pnpm dev` to install dependencies and start the dev server
-4. open `http://localhost:3000` to open the app in your browser
+   ```bash
+   git clone <your-repo-url>
+   cd spine-app
+   ```
 
-That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then check out [Production](#production) once you're ready to build and serve your app, and [Deployment](#deployment) when you're ready to go live.
+2. Copy the environment variables:
 
-#### Docker (Optional)
+   ```bash
+   cp .env.example .env
+   ```
 
-If you prefer to use Docker for local development instead of a local MongoDB instance, the provided docker-compose.yml file can be used.
+3. Start all services:
 
-To do so, follow these steps:
+   ```bash
+   docker-compose up -d
+   ```
 
-- Modify the `MONGODB_URL` in your `.env` file to `mongodb://127.0.0.1/<dbname>`
-- Modify the `docker-compose.yml` file's `MONGODB_URL` to match the above `<dbname>`
-- Run `docker-compose up` to start the database, optionally pass `-d` to run in the background.
+4. Open [http://localhost:3000](http://localhost:3000) and create your first admin user.
 
-## How it works
+**Services:**
 
-The Payload config is tailored specifically to the needs of most websites. It is pre-configured in the following ways:
+| Service       | URL                                                        |
+| ------------- | ---------------------------------------------------------- |
+| App           | [http://localhost:3000](http://localhost:3000)             |
+| Admin Panel   | [http://localhost:3000/admin](http://localhost:3000/admin) |
+| PostgreSQL    | `localhost:5433`                                           |
+| MinIO Console | [http://localhost:9011](http://localhost:9011)             |
+| MinIO API     | `localhost:9010`                                           |
 
-### Collections
+### Option 2: Docker for Services + Local App (Hot Reload)
 
-See the [Collections](https://payloadcms.com/docs/configuration/collections) docs for details on how to extend this functionality.
+For development with hot reload, run the database and MinIO in Docker while running the app locally.
 
-- #### Users (Authentication)
+1. Start only the database and MinIO:
 
-  Users are auth-enabled collections that have access to the admin panel.
+   ```bash
+   docker compose up -d db minio minio-init
+   ```
 
-  For additional help, see the official [Auth Example](https://github.com/payloadcms/payload/tree/main/examples/auth) or the [Authentication](https://payloadcms.com/docs/authentication/overview#authentication-overview) docs.
+2. Copy and adjust environment variables for local development:
 
-- #### Media
+   ```bash
+   cp .env.example .env
+   ```
 
-  This is the uploads enabled collection. It features pre-configured sizes, focal point and manual resizing to help you manage your pictures.
+   Update `.env` with local connection strings:
 
-### Docker
+   ```bash
+   DATABASE_URL=postgresql://postgres:postgres@localhost:5433/spine
+   S3_ENDPOINT=http://localhost:9010
+   ```
 
-Alternatively, you can use [Docker](https://www.docker.com) to spin up this template locally. To do so, follow these steps:
+3. Install dependencies and start the dev server:
 
-1. Follow [steps 1 and 2 from above](#development), the docker-compose file will automatically use the `.env` file in your project root
-1. Next run `docker-compose up`
-1. Follow [steps 4 and 5 from above](#development) to login and create your first admin user
+   ```bash
+   pnpm install
+   pnpm dev
+   ```
 
-That's it! The Docker instance will help you get up and running quickly while also standardizing the development environment across your teams.
+4. Open [http://localhost:3000](http://localhost:3000) and create your first admin user.
 
-## Questions
+### Option 3: Docker Compose Watch (Full Docker with File Sync)
 
-If you have any issues or questions, reach out to us on [Discord](https://discord.com/invite/payload) or start a [GitHub discussion](https://github.com/payloadcms/payload/discussions).
+For containerized development with automatic file syncing, use Docker Compose Watch:
+
+```bash
+docker compose up --watch
+```
+
+This watches your `./src` directory and syncs changes to the container, triggering a rebuild. When `package.json` or `pnpm-lock.yaml` changes, the image is rebuilt automatically.
+
+## Environment Variables
+
+| Variable               | Description                  | Default                 |
+| ---------------------- | ---------------------------- | ----------------------- |
+| `DATABASE_URL`         | PostgreSQL connection string | -                       |
+| `PAYLOAD_SECRET`       | Secret key for Payload CMS   | -                       |
+| `S3_ENDPOINT`          | MinIO/S3 endpoint URL        | `http://localhost:9000` |
+| `S3_REGION`            | S3 region                    | `us-east-1`             |
+| `S3_ACCESS_KEY_ID`     | S3 access key                | -                       |
+| `S3_SECRET_ACCESS_KEY` | S3 secret key                | -                       |
+| `S3_BUCKET`            | S3 bucket name for media     | `media`                 |
+| `MINIO_ROOT_USER`      | MinIO admin username         | `minioadmin`            |
+| `MINIO_ROOT_PASSWORD`  | MinIO admin password         | `minioadmin123`         |
+
+## Collections
+
+- **Users** - Authentication-enabled collection with admin panel access
+- **Books** - Book entries with metadata, cover images, and reading status
+- **Series** - Group books into series
+- **ReadProgress** - Track reading progress per book per user
+- **Media** - Uploads collection with S3 storage
+
+## Deployment on Coolify
+
+[Coolify](https://coolify.io/) is a self-hosted platform for deploying applications. Here's how to deploy Spine App:
+
+### 1. Set Up PostgreSQL
+
+1. In Coolify, go to **Resources** → **New** → **Database** → **PostgreSQL**
+2. Configure the database:
+   - Name: `spine-db`
+   - Database: `spine`
+   - Username: `postgres`
+   - Password: (generate a secure password)
+3. Deploy and note the internal connection URL (e.g., `postgresql://postgres:password@spine-db:5432/spine`)
+
+### 2. Set Up MinIO (S3 Storage)
+
+1. Go to **Resources** → **New** → **Service** → **MinIO**
+2. Configure MinIO:
+   - Set `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`
+   - Expose port 9000 (API) and optionally 9001 (Console)
+3. After deployment, access the MinIO Console and create a bucket named `media`
+4. Set the bucket policy to public (or configure appropriate access)
+
+### 3. Deploy the Application
+
+1. Go to **Resources** → **New** → **Application**
+2. Connect your Git repository
+3. Configure build settings:
+   - **Build Pack:** Dockerfile
+   - **Dockerfile Location:** `Dockerfile`
+4. Set environment variables:
+
+   ```
+   DATABASE_URL=postgresql://postgres:password@spine-db:5432/spine
+   PAYLOAD_SECRET=your-super-secret-key-min-32-chars
+   S3_ENDPOINT=http://minio:9000
+   S3_REGION=us-east-1
+   S3_ACCESS_KEY_ID=your-minio-user
+   S3_SECRET_ACCESS_KEY=your-minio-password
+   S3_BUCKET=media
+   ```
+
+5. Configure networking:
+   - Set the exposed port to `3000`
+   - Configure your domain/subdomain
+6. Deploy!
+
+### 4. Create Admin User
+
+After deployment, visit your domain and follow the on-screen instructions to create your first admin user.
+
+### Tips for Coolify Deployment
+
+- Use Coolify's internal network names for service connections (e.g., `spine-db` instead of localhost)
+- Generate a strong `PAYLOAD_SECRET` (at least 32 characters)
+- For the S3 endpoint, use the internal Docker network address of MinIO
+- Enable persistent volumes for PostgreSQL and MinIO data
+
+## Scripts
+
+| Command               | Description              |
+| --------------------- | ------------------------ |
+| `pnpm dev`            | Start development server |
+| `pnpm build`          | Build for production     |
+| `pnpm start`          | Start production server  |
+| `pnpm lint`           | Run ESLint               |
+| `pnpm test`           | Run all tests            |
+| `pnpm test:int`       | Run integration tests    |
+| `pnpm test:e2e`       | Run end-to-end tests     |
+| `pnpm generate:types` | Generate Payload types   |
+
+## License
+
+MIT

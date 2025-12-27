@@ -1,14 +1,14 @@
 'use client'
 
-import Image from 'next/image'
 import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { BookOpen, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import type { ReadProgress, Book, Media } from '@/payload-types'
 import { EditBookDialog } from './EditBookDialog'
 import { getStatusColor, getStatusLabel } from '@/lib/status-utils'
 import { Button } from './ui/button'
+import { BookCover } from './BookCover'
 
 interface BookCardProps {
   progress: ReadProgress & {
@@ -39,19 +39,11 @@ export function BookCard({ progress, onUpdate }: BookCardProps) {
         onMouseLeave={() => setIsHovered(false)}
       >
         <div className="relative aspect-2/3 bg-muted">
-          {coverUrl ? (
-            <Image
-              src={coverUrl}
-              alt={book.title}
-              fill
-              className="object-cover"
-              sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 20vw"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <BookOpen className="w-12 h-12 text-muted-foreground/50" />
-            </div>
-          )}
+          <BookCover
+            src={coverUrl}
+            alt={book.title}
+            sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 20vw"
+          />
 
           {/* Status badge */}
           <div

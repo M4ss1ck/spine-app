@@ -1,8 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import Image from 'next/image'
-import { Loader2, BookOpen } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -22,6 +21,7 @@ import {
 } from '@/components/ui/select'
 import { RichTextEditor } from '@/components/RichTextEditor'
 import { saveBook } from '@/app/(frontend)/actions/books'
+import { BookCover } from '@/components/BookCover'
 import type { BookSearchResult } from '@/lib/google-books'
 
 interface BookPreviewDialogProps {
@@ -84,6 +84,7 @@ export function BookPreviewDialog({
       }
     })
   }
+  console.log('Rendering BookPreviewDialog with book:', book)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -96,13 +97,7 @@ export function BookPreviewDialog({
           {/* Cover Preview */}
           <div className="space-y-4">
             <div className="aspect-2/3 bg-muted rounded relative overflow-hidden border">
-              {coverUrl ? (
-                <Image src={coverUrl} alt="Book cover" fill className="object-cover" />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <BookOpen className="w-12 h-12 text-muted-foreground/50" />
-                </div>
-              )}
+              <BookCover src={coverUrl} alt="Book cover" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="coverUrl" className="text-xs">

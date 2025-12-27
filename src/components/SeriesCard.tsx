@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { BookOpen, ChevronRight } from 'lucide-react'
@@ -10,6 +9,7 @@ import { BookCard } from './BookCard'
 import { SearchBookDialog } from './SearchBookDialog'
 import { Button } from './ui/button'
 import { getStatusColor, getStatusLabel } from '@/lib/status-utils'
+import { BookCover } from './BookCover'
 
 interface SeriesCardProps {
   series: Series & { cover?: Media | number | null }
@@ -58,19 +58,11 @@ export function SeriesCard({ series, books, onUpdate }: SeriesCardProps) {
                       }}
                     >
                       <div className="relative w-full h-full bg-card border-2 border-border rounded-lg overflow-hidden shadow-xl">
-                        {coverUrl ? (
-                          <Image
-                            src={coverUrl}
-                            alt={book.title}
-                            fill
-                            className="object-cover"
-                            sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 20vw"
-                          />
-                        ) : (
-                          <div className="absolute inset-0 flex items-center justify-center bg-muted">
-                            <BookOpen className="w-12 h-12 text-muted-foreground/50" />
-                          </div>
-                        )}
+                        <BookCover
+                          src={coverUrl}
+                          alt={book.title}
+                          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 20vw"
+                        />
                       </div>
                     </div>
                   )

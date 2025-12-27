@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition, useRef } from 'react'
-import Image from 'next/image'
 import { Loader2, BookOpen, Trash2, Upload, Search, Download } from 'lucide-react'
 import {
   Dialog,
@@ -25,6 +24,7 @@ import { updateBook, deleteBook, searchBooks } from '@/app/(frontend)/actions/bo
 import type { ReadProgress, Book, Media } from '@/payload-types'
 import type { BookSearchResult } from '@/lib/google-books'
 import { useRouter } from 'next/navigation'
+import { BookCover } from './BookCover'
 
 interface EditBookDialogProps {
   open: boolean
@@ -241,14 +241,13 @@ export function EditBookDialog({ open, onOpenChange, progress, onUpdate }: EditB
                 onChange={handleFileUpload}
                 className="hidden"
               />
-              
-              <div 
+
+              <div
                 className="aspect-2/3 bg-muted rounded relative overflow-hidden border cursor-pointer group hover:border-primary transition-colors"
                 onClick={() => fileInputRef.current?.click()}
               >
-                {coverUrl ? (
-                  <>
-                    <Image src={coverUrl} alt="Book cover" fill className="object-cover" />
+                <BookCover src={coverUrl} alt="Book cover">
+                  {coverUrl ? (
                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <div className="text-center text-white space-y-2">
                         <Upload className="w-8 h-8 mx-auto" />
@@ -256,15 +255,17 @@ export function EditBookDialog({ open, onOpenChange, progress, onUpdate }: EditB
                         <p className="text-xs text-white/80">Upload from device</p>
                       </div>
                     </div>
-                  </>
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center group-hover:bg-muted/80 transition-colors">
-                    <div className="text-center space-y-2">
-                      <BookOpen className="w-12 h-12 text-muted-foreground/50 mx-auto group-hover:text-primary transition-colors" />
-                      <p className="text-sm font-medium text-muted-foreground group-hover:text-primary transition-colors">Click to add cover</p>
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center group-hover:bg-muted/80 transition-colors">
+                      <div className="text-center space-y-2">
+                        <BookOpen className="w-12 h-12 text-muted-foreground/50 mx-auto group-hover:text-primary transition-colors" />
+                        <p className="text-sm font-medium text-muted-foreground group-hover:text-primary transition-colors">
+                          Click to add cover
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </BookCover>
               </div>
 
               <p className="text-xs text-center text-muted-foreground">
@@ -400,13 +401,7 @@ export function EditBookDialog({ open, onOpenChange, progress, onUpdate }: EditB
                   >
                     {/* Cover Image */}
                     <div className="shrink-0 w-24 h-36 bg-muted rounded relative overflow-hidden">
-                      {imageUrl ? (
-                        <Image src={imageUrl} alt={result.title} fill className="object-cover" />
-                      ) : (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <BookOpen className="w-8 h-8 text-muted-foreground/50" />
-                        </div>
-                      )}
+                      <BookCover src={imageUrl} alt={result.title} />
                     </div>
 
                     {/* Book Info */}

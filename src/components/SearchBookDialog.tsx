@@ -1,8 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import Image from 'next/image'
-import { Search, BookPlus, Loader2, BookOpen } from 'lucide-react'
+import { Search, BookPlus, Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -15,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { searchBooks } from '@/app/(frontend)/actions/books'
 import { BookPreviewDialog } from './BookPreviewDialog'
+import { BookCover } from './BookCover'
 import type { BookSearchResult } from '@/lib/google-books'
 
 interface SearchBookDialogProps {
@@ -100,20 +100,8 @@ export function SearchBookDialog({ onBookAdded }: SearchBookDialogProps) {
               >
                 <CardContent className="p-3">
                   <div className="flex gap-4">
-                    <div className="w-16 h-24 bg-muted rounded shrink-0 relative">
-                      {book.thumbnailUrl ? (
-                        <Image
-                          src={book.thumbnailUrl}
-                          alt={book.title}
-                          fill
-                          className="object-cover rounded"
-                          sizes="64px"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <BookPlus className="w-6 h-6 text-muted-foreground/50" />
-                        </div>
-                      )}
+                    <div className="w-16 h-24 bg-muted rounded shrink-0 relative overflow-hidden">
+                      <BookCover src={book.thumbnailUrl} alt={book.title} sizes="64px" />
                     </div>
 
                     <div className="flex-1 min-w-0">

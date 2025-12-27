@@ -19,6 +19,17 @@ services:
       minio:
         condition: service_healthy
     restart: unless-stopped
+    develop:
+      watch:
+        # Rebuild the image when package.json or lock file changes
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
+        # Sync source files and trigger rebuild
+        - action: sync+restart
+          path: ./src
+          target: /app/src
 
   db:
     image: postgres:16-alpine
